@@ -2,7 +2,7 @@
 
 A lightweight collaborative document editor. Create and format documents, import files, share them with teammates, and keep everything persisted in SQLite.
 
-**Live demo:** see `LIVE_URL.txt`
+**Live demo:** https://inkwell-rdao.onrender.com
 **Walkthrough video:** see `VIDEO_URL.txt`
 
 ## Demo accounts

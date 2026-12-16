@@ -1,1 +1,4 @@
-Live product URL: <add deployed URL here>
+Live product URL: https://inkwell-rdao.onrender.com
+
+Hosted on the Render free tier. The first request after a period of inactivity can take around 30 seconds while the service wakes up.
+Demo accounts (password demo1234): alice@ajaia.test, bob@ajaia.test, carol@ajaia.test
