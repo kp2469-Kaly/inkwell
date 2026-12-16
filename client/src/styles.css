@@ -76,7 +76,17 @@ input:focus, select:focus { border-color: var(--primary); outline: none; box-sha
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px;
   padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border);
 }
-.user-chip { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.profile { margin-left: auto; position: relative; }
+.avatar-button { width: 34px; height: 34px; border: 0; cursor: pointer; font-size: 0.8rem; transition: box-shadow 0.15s; }
+.avatar-button:hover, .avatar-button[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--primary-soft), 0 0 0 4px var(--primary); }
+.profile-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; z-index: 20;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(16 24 40 / 14%); padding: 6px; display: grid; gap: 4px;
+}
+.profile-id { display: grid; gap: 2px; padding: 10px 10px 12px; border-bottom: 1px solid var(--border); }
+.profile-item { text-align: left; padding: 9px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.profile-item:hover, .profile-item:focus-visible { background: #f0f2f7; outline: none; }
 .avatar {
   width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 0.75rem;
@@ -167,7 +177,6 @@ input:focus, select:focus { border-color: var(--primary); outline: none; box-sha
 @media (max-width: 720px) {
   .paper { padding: 32px 22px; min-height: 0; }
   .prose { min-height: 400px; }
-  .user-name { display: none; }
   .share-form { flex-wrap: wrap; }
   .toolbar { top: 52px; padding: 6px 10px; }
 }
