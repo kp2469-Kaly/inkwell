@@ -18,8 +18,8 @@ export default function Login({ onSignedIn }) {
     setBusy(true);
     setError('');
     try {
-      const { token, user } = await api.login(e, p);
-      onSignedIn(token, user);
+      const { user } = await api.login(e, p);
+      onSignedIn(user);
     } catch (err) {
       setError(err.message);
     } finally {

@@ -3,8 +3,17 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { verifyPassword } from './passwords.js';
+import { rateLimit } from './rateLimit.js';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const SESSION_COOKIE = 'inkwell_sid';
+
+const cookieOptions = () => ({
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+});
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email'),
@@ -12,6 +21,14 @@ const loginSchema = z.object({
 });
 
 const publicUser = ({ id, email, name }) => ({ id, email, name });
+
+function readCookie(req, name) {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return null;
+}
 
 export function authMiddleware(db) {
   const findSession = db.prepare(`
@@ -21,16 +38,16 @@ export function authMiddleware(db) {
   `);
 
   return (req, _res, next) => {
-    const match = /^Bearer (\S+)$/.exec(req.get('authorization') ?? '');
-    const user = match && findSession.get(match[1], Date.now());
+    const token = readCookie(req, SESSION_COOKIE);
+    const user = token && findSession.get(token, Date.now());
     if (!user) return next(new HttpError(401, 'Please sign in'));
     req.user = user;
-    req.token = match[1];
+    req.token = token;
     next();
   };
 }
 
-export function authRouter(db, requireAuth) {
+export function authRouter(db, requireAuth, { loginLimit = 10 } = {}) {
   const router = Router();
   const findUser = db.prepare('SELECT * FROM users WHERE email = ?');
   const createSession = db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)');
@@ -38,20 +55,30 @@ export function authRouter(db, requireAuth) {
   const deleteSession = db.prepare('DELETE FROM sessions WHERE token = ?');
   const listUsers = db.prepare('SELECT id, email, name FROM users ORDER BY name');
 
-  router.post('/auth/login', (req, res) => {
+  const loginLimiter = rateLimit({
+    windowMs: 60_000,
+    max: loginLimit,
+    key: (req) => req.ip,
+    message: 'Too many sign-in attempts. Wait a minute and try again.',
+  });
+
+  router.post('/auth/login', loginLimiter, (req, res) => {
     const { email, password } = loginSchema.parse(req.body);
     const user = findUser.get(email);
     if (!user || !verifyPassword(password, user.password_hash)) {
       throw new HttpError(401, 'Incorrect email or password');
     }
-    purgeExpired.run(Date.now());
+    const now = Date.now();
+    purgeExpired.run(now);
     const token = randomBytes(32).toString('hex');
-    createSession.run(token, user.id, Date.now() + SESSION_TTL_MS);
-    res.json({ token, user: publicUser(user) });
+    createSession.run(token, user.id, now + SESSION_TTL_MS);
+    res.cookie(SESSION_COOKIE, token, { ...cookieOptions(), maxAge: SESSION_TTL_MS });
+    res.json({ user: publicUser(user) });
   });
 
   router.post('/auth/logout', requireAuth, (req, res) => {
     deleteSession.run(req.token);
+    res.clearCookie(SESSION_COOKIE, cookieOptions());
     res.status(204).end();
   });
 

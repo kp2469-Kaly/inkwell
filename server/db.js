@@ -19,6 +19,7 @@ const SCHEMA = `
     title      TEXT NOT NULL,
     content    TEXT NOT NULL DEFAULT '',
     version    INTEGER NOT NULL DEFAULT 1,
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
@@ -29,6 +30,16 @@ const SCHEMA = `
     created_at  INTEGER NOT NULL,
     PRIMARY KEY (document_id, user_id)
   );
+  CREATE TABLE IF NOT EXISTS document_versions (
+    id          INTEGER PRIMARY KEY,
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    version     INTEGER NOT NULL,
+    title       TEXT NOT NULL,
+    content     TEXT NOT NULL,
+    author_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at  INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_versions_document ON document_versions(document_id, id DESC);
   CREATE INDEX IF NOT EXISTS idx_documents_owner ON documents(owner_id, updated_at DESC);
   CREATE INDEX IF NOT EXISTS idx_shares_user ON shares(user_id);
   CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
@@ -38,6 +49,7 @@ export function openDatabase(file = ':memory:') {
   const db = new DatabaseSync(file);
   if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
 }
 
@@ -50,5 +62,12 @@ export function transaction(db, fn) {
   } catch (err) {
     db.exec('ROLLBACK');
     throw err;
+  }
+}
+
+function migrate(db) {
+  const columns = db.prepare('PRAGMA table_info(documents)').all().map((c) => c.name);
+  if (!columns.includes('updated_by')) {
+    db.exec('ALTER TABLE documents ADD COLUMN updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
   }
 }

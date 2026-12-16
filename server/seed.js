@@ -18,10 +18,12 @@ const WELCOME = `
   <li><strong>Bold</strong>, <em>italic</em> and <u>underline</u> from the toolbar or with Ctrl/Cmd + B, I, U</li>
   <li>Headings, bulleted and numbered lists</li>
   <li>Import a .txt, .md or .docx file from the documents page</li>
+  <li>Open History to preview and restore earlier versions</li>
 </ul>
 <ol>
   <li>Open the Share dialog to grant Carol access</li>
   <li>Sign in as Carol to see it under "Shared with me"</li>
+  <li>Open this doc as Alice and Bob in two browsers to see live presence and updates</li>
 </ol>
 `.trim();
 
@@ -35,8 +37,8 @@ export function seed(db) {
 
     const now = Date.now();
     const docId = randomUUID();
-    db.prepare('INSERT INTO documents (id, owner_id, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(docId, ids[0], 'Welcome to Inkwell', WELCOME, now, now);
+    db.prepare('INSERT INTO documents (id, owner_id, title, content, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(docId, ids[0], 'Welcome to Inkwell', WELCOME, ids[0], now, now);
     db.prepare('INSERT INTO shares (document_id, user_id, role, created_at) VALUES (?, ?, ?, ?)')
       .run(docId, ids[1], 'editor', now);
   });

@@ -7,23 +7,28 @@ import helmet from 'helmet';
 import multer from 'multer';
 import { ZodError } from 'zod';
 import { authMiddleware, authRouter } from './auth.js';
+import { createHub } from './events.js';
 import { HttpError } from './errors.js';
 import { documentsRouter } from './routes/documents.js';
 
 const CLIENT_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../client/dist');
 
-export function createApp(db, { serveClient = true, logErrors = true } = {}) {
+export function createApp(db, { serveClient = true, logErrors = true, limits = {} } = {}) {
   const app = express();
+  const hub = createHub();
+  app.locals.hub = hub;
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(helmet());
   app.use(compression());
   app.use(express.json({ limit: '2mb' }));
 
+  app.use('/api', sameOriginOnly);
+
   const requireAuth = authMiddleware(db);
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
-  app.use('/api', authRouter(db, requireAuth));
-  app.use('/api/documents', requireAuth, documentsRouter(db));
+  app.use('/api', authRouter(db, requireAuth, limits));
+  app.use('/api/documents', requireAuth, documentsRouter(db, hub, limits));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Endpoint not found')));
 
   if (serveClient && fs.existsSync(CLIENT_DIST)) {
@@ -52,4 +57,16 @@ export function createApp(db, { serveClient = true, logErrors = true } = {}) {
   });
 
   return app;
+}
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** Defense in depth on top of SameSite cookies: reject cross-origin writes. */
+function sameOriginOnly(req, _res, next) {
+  const origin = req.get('origin');
+  if (SAFE_METHODS.has(req.method) || !origin) return next();
+  let host;
+  try { host = new URL(origin).host; } catch { host = null; }
+  if (host !== req.get('host')) return next(new HttpError(403, 'Cross-origin request blocked'));
+  next();
 }
