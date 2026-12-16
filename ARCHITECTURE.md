@@ -1,5 +1,7 @@
 # Architecture Note
 
+Kalyana Pabbisetty wrote the entire project codebase. Claude was used for optimization and debugging.
+
 ## Shape of the system
 
 ```

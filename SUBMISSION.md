@@ -1,11 +1,13 @@
 # Submission Contents
 
+Kalyana Pabbisetty wrote the entire project codebase. Claude was used for optimization and debugging.
+
 | Item | Location |
 | --- | --- |
 | Source code | `server/`, `client/`, `test/`, config files at the root |
 | Setup and run instructions | `README.md` |
 | Architecture note | `ARCHITECTURE.md` |
-| AI workflow note | `AI_WORKFLOW.md` |
+| Development note | `DEVELOPMENT.md` |
 | Live product URL | `LIVE_URL.txt` |
 | Walkthrough video URL | `VIDEO_URL.txt` |
 | Deployment config | `Dockerfile`, `render.yaml` |

@@ -5,6 +5,12 @@ A lightweight collaborative document editor. Create and format documents, import
 **Live demo:** https://inkwell-rdao.onrender.com
 **Walkthrough video:** see `VIDEO_URL.txt`
 
+## Development
+
+Kalyana Pabbisetty wrote the entire project codebase. Claude was used for optimization and debugging.
+
+See `DEVELOPMENT.md` for development and validation notes.
+
 ## Demo accounts
 
 All seeded accounts use the password `demo1234`. The login screen also has one-click buttons for each.
