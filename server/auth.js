@@ -6,7 +6,7 @@ import { verifyPassword } from './passwords.js';
 import { rateLimit } from './rateLimit.js';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-export const SESSION_COOKIE = 'inkwell_sid';
+const SESSION_COOKIE = 'inkwell_sid';
 
 const cookieOptions = () => ({
   httpOnly: true,

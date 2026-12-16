@@ -8,6 +8,7 @@ const ACCEPT = '.txt,.md,.markdown,.docx';
 
 export default function DocumentList() {
   const [data, setData] = useState(null);
+  const [trash, setTrash] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const fileInput = useRef(null);
@@ -15,6 +16,7 @@ export default function DocumentList() {
 
   const load = useCallback(() => {
     api.listDocuments().then(setData).catch((e) => setError(e.message));
+    api.listTrash().then(setTrash).catch(() => {});
   }, []);
   useEffect(load, [load]);
 
@@ -44,14 +46,35 @@ export default function DocumentList() {
     }
   };
 
-  const remove = async (doc) => {
+  const moveToTrash = async (doc) => {
     const n = doc.share_count;
-    const people = n ? `\n\nIt is shared with ${n} ${n === 1 ? 'person' : 'people'}, who will lose access too.` : '';
-    if (!window.confirm(`Delete "${doc.title}"? This cannot be undone.${people}`)) return;
+    const people = n ? ` The ${n === 1 ? 'person' : `${n} people`} you shared it with will lose access until you restore it.` : '';
+    if (!window.confirm(`Move "${doc.title}" to the trash? You can restore it for ${trash?.retentionDays ?? 30} days.${people}`)) return;
     try {
       await api.deleteDocument(doc.id);
-      setData((d) => ({ ...d, owned: d.owned.filter((x) => x.id !== doc.id) }));
-      toast('Document deleted');
+      toast('Moved to trash');
+      load();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
+
+  const restore = async (doc) => {
+    try {
+      await api.restoreDocument(doc.id);
+      toast(`Restored "${doc.title}"`, 'success');
+      load();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
+
+  const deleteForever = async (doc) => {
+    if (!window.confirm(`Permanently delete "${doc.title}"? This cannot be undone.`)) return;
+    try {
+      await api.deleteForever(doc.id);
+      setTrash((t) => ({ ...t, documents: t.documents.filter((x) => x.id !== doc.id) }));
+      toast('Deleted permanently');
     } catch (e) {
       toast(e.message, 'error');
     }
@@ -82,7 +105,9 @@ export default function DocumentList() {
         <>
           <DocSection title="My documents" empty="You have not created any documents yet.">
             {data.owned.map((d) => (
-              <DocRow key={d.id} doc={d} badge={d.share_count ? `Shared with ${d.share_count}` : 'Private'} onDelete={() => remove(d)} />
+              <DocRow key={d.id} doc={d} badge={d.share_count ? `Shared with ${d.share_count}` : 'Private'}>
+                <button className="btn btn-ghost btn-sm danger" onClick={() => moveToTrash(d)} aria-label={`Move ${d.title} to trash`}>Delete</button>
+              </DocRow>
             ))}
           </DocSection>
           <DocSection title="Shared with me" empty="Nothing has been shared with you yet.">
@@ -90,6 +115,20 @@ export default function DocumentList() {
               <DocRow key={d.id} doc={d} badge={d.role === 'editor' ? 'Can edit' : 'View only'} owner={d.owner_name} shared />
             ))}
           </DocSection>
+          {trash?.documents.length > 0 && (
+            <details className="trash">
+              <summary>Trash ({trash.documents.length})</summary>
+              <p className="muted small">Items are permanently deleted {trash.retentionDays} days after they are moved here.</p>
+              <ul className="doc-list">
+                {trash.documents.map((d) => (
+                  <DocRow key={d.id} doc={d} trashed badge={`Deleted ${timeAgo(d.deleted_at)}`}>
+                    <button className="btn btn-sm" onClick={() => restore(d)}>Restore</button>
+                    <button className="btn btn-ghost btn-sm danger" onClick={() => deleteForever(d)}>Delete forever</button>
+                  </DocRow>
+                ))}
+              </ul>
+            </details>
+          )}
         </>
       )}
     </main>
@@ -106,22 +145,23 @@ function DocSection({ title, empty, children }) {
   );
 }
 
-function DocRow({ doc, badge, owner, shared, onDelete }) {
-  return (
-    <li className="doc-row">
-      <a href={`#/doc/${doc.id}`} className="doc-link">
-        <span className={`doc-icon ${shared ? 'doc-icon-shared' : ''}`} aria-hidden="true" />
-        <span className="doc-meta">
-          <span className="doc-title">{doc.title}</span>
-          <span className="muted small">
-            {owner ? `Owned by ${owner} · ` : ''}Edited {timeAgo(doc.updated_at)}
-          </span>
+function DocRow({ doc, badge, owner, shared, trashed, children }) {
+  const body = (
+    <>
+      <span className={`doc-icon ${shared ? 'doc-icon-shared' : ''}`} aria-hidden="true" />
+      <span className="doc-meta">
+        <span className="doc-title">{doc.title}</span>
+        <span className="muted small">
+          {owner ? `Owned by ${owner} · ` : ''}Edited {timeAgo(doc.updated_at)}
         </span>
-        <span className={`badge ${shared ? 'badge-shared' : ''}`}>{badge}</span>
-      </a>
-      {onDelete && (
-        <button className="btn btn-ghost btn-sm danger" onClick={onDelete} aria-label={`Delete ${doc.title}`}>Delete</button>
-      )}
+      </span>
+      <span className={`badge ${shared ? 'badge-shared' : ''}`}>{badge}</span>
+    </>
+  );
+  return (
+    <li className={`doc-row ${trashed ? 'doc-row-trashed' : ''}`}>
+      {trashed ? <span className="doc-link">{body}</span> : <a href={`#/doc/${doc.id}`} className="doc-link">{body}</a>}
+      {children && <span className="row-actions">{children}</span>}
     </li>
   );
 }

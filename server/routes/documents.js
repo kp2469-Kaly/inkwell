@@ -10,6 +10,7 @@ import { rateLimit } from '../rateLimit.js';
 const MAX_CONTENT_CHARS = 1_000_000;
 const SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_SNAPSHOTS = 50;
+export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const title = z.string().trim().min(1, 'Title cannot be empty').max(200, 'Title must be 200 characters or fewer');
 const content = z.string().max(MAX_CONTENT_CHARS, 'Document is too large');
@@ -36,14 +37,22 @@ export function documentsRouter(db, hub, { importLimit = 20 } = {}) {
     owned: db.prepare(`
       SELECT d.id, d.title, d.updated_at, d.created_at,
              (SELECT COUNT(*) FROM shares s WHERE s.document_id = d.id) AS share_count
-      FROM documents d WHERE d.owner_id = ? ORDER BY d.updated_at DESC
+      FROM documents d WHERE d.owner_id = ? AND d.deleted_at IS NULL ORDER BY d.updated_at DESC
     `),
+    trashed: db.prepare(`
+      SELECT d.id, d.title, d.updated_at, d.deleted_at,
+             (SELECT COUNT(*) FROM shares s WHERE s.document_id = d.id) AS share_count
+      FROM documents d WHERE d.owner_id = ? AND d.deleted_at IS NOT NULL ORDER BY d.deleted_at DESC
+    `),
+    trashedById: db.prepare('SELECT id FROM documents WHERE id = ? AND owner_id = ? AND deleted_at IS NOT NULL'),
+    setDeleted: db.prepare('UPDATE documents SET deleted_at = ? WHERE id = ?'),
+    purgeTrash: db.prepare('DELETE FROM documents WHERE deleted_at IS NOT NULL AND deleted_at <= ?'),
     shared: db.prepare(`
       SELECT d.id, d.title, d.updated_at, d.created_at, s.role, u.name AS owner_name, u.email AS owner_email
       FROM shares s
       JOIN documents d ON d.id = s.document_id
       JOIN users u ON u.id = d.owner_id
-      WHERE s.user_id = ? ORDER BY d.updated_at DESC
+      WHERE s.user_id = ? AND d.deleted_at IS NULL ORDER BY d.updated_at DESC
     `),
     access: db.prepare(`
       SELECT d.*, u.name AS owner_name, u.email AS owner_email,
@@ -51,7 +60,7 @@ export function documentsRouter(db, hub, { importLimit = 20 } = {}) {
       FROM documents d
       JOIN users u ON u.id = d.owner_id
       LEFT JOIN shares s ON s.document_id = d.id AND s.user_id = ?
-      WHERE d.id = ? AND (d.owner_id = ? OR s.user_id IS NOT NULL)
+      WHERE d.id = ? AND d.deleted_at IS NULL AND (d.owner_id = ? OR s.user_id IS NOT NULL)
     `),
     shares: db.prepare(`
       SELECT u.id AS user_id, u.email, u.name, s.role
@@ -95,6 +104,18 @@ export function documentsRouter(db, hub, { importLimit = 20 } = {}) {
     `),
     userName: db.prepare('SELECT name FROM users WHERE id = ?'),
   };
+
+  // Trashed documents are removed for good once the retention window passes.
+  const purge = () => q.purgeTrash.run(Date.now() - TRASH_RETENTION_MS);
+  purge();
+  setInterval(purge, 60 * 60 * 1000).unref();
+
+  function loadTrashed(req) {
+    const id = uuid.safeParse(req.params.id);
+    const doc = id.success && q.trashedById.get(id.data, req.user.id);
+    if (!doc) throw notFound('Document in trash');
+    return doc;
+  }
 
   function loadAccessible(req) {
     const id = uuid.safeParse(req.params.id);
@@ -168,6 +189,10 @@ export function documentsRouter(db, hub, { importLimit = 20 } = {}) {
     res.json({ owned: q.owned.all(req.user.id), shared: q.shared.all(req.user.id) });
   });
 
+  router.get('/trash', (req, res) => {
+    res.json({ documents: q.trashed.all(req.user.id), retentionDays: TRASH_RETENTION_MS / 86_400_000 });
+  });
+
   router.post('/', (req, res) => {
     const body = createSchema.parse(req.body ?? {});
     const id = createDocument(req.user.id, body.title ?? 'Untitled document', sanitizeDocumentHtml(body.content));
@@ -209,8 +234,20 @@ export function documentsRouter(db, hub, { importLimit = 20 } = {}) {
 
   router.delete('/:id', (req, res) => {
     const doc = loadOwned(req, 'Only the owner can delete this document');
-    q.remove.run(doc.id);
+    q.setDeleted.run(Date.now(), doc.id);
     hub.publish(doc.id, 'deleted', {});
+    res.status(204).end();
+  });
+
+  router.post('/:id/restore', (req, res) => {
+    const { id } = loadTrashed(req);
+    q.setDeleted.run(null, id);
+    res.json(reload(req, id));
+  });
+
+  router.delete('/:id/permanent', (req, res) => {
+    const { id } = loadTrashed(req);
+    q.remove.run(id);
     res.status(204).end();
   });
 

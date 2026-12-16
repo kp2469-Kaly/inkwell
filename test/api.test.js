@@ -4,6 +4,7 @@ import request from 'supertest';
 import { createApp } from '../server/app.js';
 import { openDatabase } from '../server/db.js';
 import { DEMO_PASSWORD, seed } from '../server/seed.js';
+import { TRASH_RETENTION_MS } from '../server/routes/documents.js';
 
 let app;
 let db;
@@ -95,6 +96,56 @@ describe('documents', () => {
     await alice.patch(`/api/documents/${doc.id}`).send({ version: 1 }).expect(400);
     await alice.get('/api/documents/not-a-uuid').expect(404);
     await alice.post('/api/documents').set('Content-Type', 'application/json').send('{bad').expect(400);
+  });
+});
+
+describe('trash', () => {
+  it('moves deleted documents to the owner\'s trash and restores access on restore', async () => {
+    const alice = await login('alice@ajaia.test');
+    const bob = await login('bob@ajaia.test');
+    const doc = await newDoc(alice, { title: 'Budget' });
+    const url = `/api/documents/${doc.id}`;
+    await alice.put(`${url}/shares`).send({ email: 'bob@ajaia.test', role: 'editor' }).expect(200);
+
+    await alice.delete(url).expect(204);
+    await alice.get(url).expect(404);
+    await bob.get(url).expect(404);
+    expect((await bob.get('/api/documents')).body.shared.map((d) => d.id)).not.toContain(doc.id);
+    expect((await alice.get('/api/documents')).body.owned.map((d) => d.id)).not.toContain(doc.id);
+
+    const { body: trash } = await alice.get('/api/documents/trash').expect(200);
+    expect(trash.retentionDays).toBe(30);
+    expect(trash.documents).toEqual([expect.objectContaining({ id: doc.id, title: 'Budget', share_count: 1 })]);
+    expect((await bob.get('/api/documents/trash')).body.documents).toHaveLength(0);
+
+    await bob.post(`${url}/restore`).expect(404);
+    await alice.post(`${url}/restore`).expect(200);
+    const back = await bob.get(url).expect(200);
+    expect(back.body.role).toBe('editor');
+  });
+
+  it('only deletes permanently from the trash, and only for the owner', async () => {
+    const alice = await login('alice@ajaia.test');
+    const bob = await login('bob@ajaia.test');
+    const doc = await newDoc(alice);
+    const url = `/api/documents/${doc.id}`;
+
+    await alice.delete(`${url}/permanent`).expect(404);
+    await alice.delete(url).expect(204);
+    await bob.delete(`${url}/permanent`).expect(404);
+    await alice.delete(`${url}/permanent`).expect(204);
+    expect((await alice.get('/api/documents/trash')).body.documents).toHaveLength(0);
+    await alice.post(`${url}/restore`).expect(404);
+  });
+
+  it('purges items older than the retention window', async () => {
+    const alice = await login('alice@ajaia.test');
+    const doc = await newDoc(alice);
+    await alice.delete(`/api/documents/${doc.id}`).expect(204);
+    db.prepare('UPDATE documents SET deleted_at = ? WHERE id = ?').run(Date.now() - TRASH_RETENTION_MS - 1, doc.id);
+
+    createApp(db, { serveClient: false, logErrors: false }).locals.hub.closeAll();
+    expect(db.prepare('SELECT COUNT(*) AS n FROM documents WHERE id = ?').get(doc.id).n).toBe(0);
   });
 });
 

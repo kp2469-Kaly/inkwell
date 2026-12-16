@@ -20,6 +20,7 @@ const SCHEMA = `
     content    TEXT NOT NULL DEFAULT '',
     version    INTEGER NOT NULL DEFAULT 1,
     updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    deleted_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
@@ -69,5 +70,8 @@ function migrate(db) {
   const columns = db.prepare('PRAGMA table_info(documents)').all().map((c) => c.name);
   if (!columns.includes('updated_by')) {
     db.exec('ALTER TABLE documents ADD COLUMN updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  }
+  if (!columns.includes('deleted_at')) {
+    db.exec('ALTER TABLE documents ADD COLUMN deleted_at INTEGER');
   }
 }

@@ -1,4 +1,4 @@
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(status, body) {
     super(body?.error ?? `Request failed (${status})`);
     this.status = status;
@@ -46,6 +46,9 @@ export const api = {
   getDocument: (id, signal) => request(doc(id), { signal }),
   updateDocument: (id, data) => request(doc(id), { method: 'PATCH', body: data }),
   deleteDocument: (id) => request(doc(id), { method: 'DELETE' }),
+  listTrash: () => request('/documents/trash'),
+  restoreDocument: (id) => request(`${doc(id)}/restore`, { method: 'POST' }),
+  deleteForever: (id) => request(`${doc(id)}/permanent`, { method: 'DELETE' }),
   importFile: (file) => {
     const form = new FormData();
     form.append('file', file);

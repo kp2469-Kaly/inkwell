@@ -4,7 +4,7 @@ import { transaction } from './db.js';
 
 export const DEMO_PASSWORD = 'demo1234';
 
-export const DEMO_USERS = [
+const DEMO_USERS = [
   { email: 'alice@ajaia.test', name: 'Alice Chen' },
   { email: 'bob@ajaia.test', name: 'Bob Rivera' },
   { email: 'carol@ajaia.test', name: 'Carol Okafor' },

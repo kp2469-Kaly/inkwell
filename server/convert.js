@@ -4,7 +4,7 @@ import { marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
 import { HttpError } from './errors.js';
 
-export const SUPPORTED_EXTENSIONS = ['.txt', '.md', '.markdown', '.docx'];
+const SUPPORTED_EXTENSIONS = ['.txt', '.md', '.markdown', '.docx'];
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 
 const SANITIZE_OPTIONS = {
@@ -26,7 +26,7 @@ export function sanitizeDocumentHtml(html) {
 
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function plainTextToHtml(text) {
+function plainTextToHtml(text) {
   return text
     .replace(/\r\n?/g, '\n')
     .split(/\n{2,}/)

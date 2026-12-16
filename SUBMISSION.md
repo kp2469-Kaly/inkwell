@@ -21,7 +21,7 @@ Password for all accounts: `demo1234`
 
 ## Status
 
-**Working end to end:** login with seeded accounts, create, rename, rich-text editing, autosave, reopen with formatting preserved, `.txt`/`.md`/`.docx` import, sharing with editor or viewer roles, revoking access, owned vs shared views, live presence and change push, conflict resolution that keeps local edits, version history with restore, Markdown export, rate limiting, persistence in SQLite.
+**Working end to end:** login with seeded accounts, create, rename, rich-text editing, autosave, reopen with formatting preserved, `.txt`/`.md`/`.docx` import, sharing with editor or viewer roles, revoking access, owned vs shared views, live presence and change push, conflict resolution that keeps local edits, version history with restore, trash with restore and 30-day purge, Markdown export, rate limiting, persistence in SQLite.
 
 **Intentionally not included:** character-level co-editing with live cursors, signup and password reset, images in documents, comments.
 

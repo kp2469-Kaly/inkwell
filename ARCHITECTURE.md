@@ -26,7 +26,9 @@ One Node process serves the API and the built client. That keeps deployment to a
 
 **3. Storing HTML, sanitized on the way in.** TipTap produces HTML, imports produce HTML, and the editor reads HTML. Storing it directly preserves formatting with zero translation loss. Because content comes from clients and uploaded files, the server runs it through an allow-list sanitizer (`sanitize-html`) before every write. Scripts, event handlers and `javascript:` URLs never reach the database.
 
-**4. File import that produces a real document.** Uploading a `.txt`, `.md` or `.docx` creates a new editable document with structure preserved: Markdown goes through `marked`, Word through `mammoth`, plain text is escaped and split into paragraphs. Files are held in memory (2 MB limit) and never written to disk, so there is no storage cleanup or path traversal surface.
+**4. Deletion that matches what users expect.** Deleting is a soft delete into the owner's trash, as in Google Drive. While a document is in the trash it disappears for everyone, including people it was shared with, because the owner decides whether their content stays available. Restoring brings back the document with its shares and history intact. A purge job removes trashed items after 30 days, so deletion is real and not indefinite retention. Collaborators who want their own copy can export it while they have access.
+
+**5. File import that produces a real document.** Uploading a `.txt`, `.md` or `.docx` creates a new editable document with structure preserved: Markdown goes through `marked`, Word through `mammoth`, plain text is escaped and split into paragraphs. Files are held in memory (2 MB limit) and never written to disk, so there is no storage cleanup or path traversal surface.
 
 ## Key decisions
 

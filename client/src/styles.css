@@ -76,8 +76,7 @@ input:focus, select:focus { border-color: var(--primary); outline: none; box-sha
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px;
   padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border);
 }
-.topbar-slot { flex: 1; }
-.user-chip { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.user-chip { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
 .avatar {
   width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 0.75rem;
@@ -193,3 +192,11 @@ input:focus, select:focus { border-color: var(--primary); outline: none; box-sha
 @media (max-width: 720px) {
   .history { grid-template-columns: 1fr; }
 }
+
+/* Trash */
+.row-actions { display: flex; gap: 6px; }
+.trash { margin-top: 8px; }
+.trash summary { cursor: pointer; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; margin-bottom: 10px; }
+.trash p { margin: 0 0 10px; }
+.doc-row-trashed .doc-title { color: var(--muted); }
+.doc-row-trashed .doc-icon { opacity: 0.5; }

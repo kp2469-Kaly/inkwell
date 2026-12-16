@@ -110,7 +110,7 @@ function DocumentEditor({ initial, user, onAccessChanged }) {
       if (saverRef.current.isIdle()) syncLatest().then(() => by.id !== user.id && toast(`${by.name} updated this document`));
     });
     events.addEventListener('deleted', () => {
-      toast('This document was deleted by its owner', 'error');
+      toast('The owner moved this document to the trash', 'error');
       navigate('/');
     });
     events.addEventListener('access', (e) => {

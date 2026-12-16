@@ -24,6 +24,7 @@ Suggested review flow:
 5. Type in both windows at once to see conflict handling: the second save is held, your text stays in the editor, and you choose **Keep my version** or **Discard mine, load theirs**.
 6. Open **History** to preview an earlier version and restore it.
 7. From the documents page, **Import file** with a `.txt`, `.md` or `.docx` file.
+8. Delete a document, then open **Trash** at the bottom of the documents page to restore it.
 
 ## Features
 
@@ -36,6 +37,7 @@ Suggested review flow:
 - **Conflict safety:** every save carries the version it was based on. A stale save is rejected, local edits are kept, and the user decides whether to keep their version or load the latest one. Nobody's work is overwritten silently.
 - **Version history:** snapshots are taken at most every 5 minutes during editing and before every restore (latest 50 kept). Preview any version and restore it; restoring is itself undoable.
 - **Security:** httpOnly SameSite session cookies, a same-origin check on every write, scrypt password hashing, server-side HTML sanitizing, and rate limits on sign-in (10/min per IP) and imports (20/min per user).
+- **Trash:** deleting moves a document to the owner's trash. Collaborators lose access while it is there and get it back if the owner restores it. Items are deleted permanently after 30 days, or right away with **Delete forever**.
 - **Export:** download any document as Markdown.
 
 ## Run locally
@@ -112,7 +114,10 @@ test/autosave.test.js autosave state machine tests (debounce, in-flight merge, r
 | POST | /api/documents/import | Multipart `file` field |
 | GET | /api/documents/:id | Document with your role |
 | PATCH | /api/documents/:id | `{ title?, content?, version }`, 409 on stale version |
-| DELETE | /api/documents/:id | Owner only |
+| DELETE | /api/documents/:id | Move to trash, owner only |
+| GET | /api/documents/trash | Owner's trashed documents |
+| POST | /api/documents/:id/restore | Restore from trash, owner only |
+| DELETE | /api/documents/:id/permanent | Delete a trashed document for good, owner only |
 | GET | /api/documents/:id/events | Server-Sent Events: `presence`, `update`, `access`, `deleted` |
 | GET | /api/documents/:id/versions | Snapshot list |
 | GET | /api/documents/:id/versions/:versionId | Snapshot content |
