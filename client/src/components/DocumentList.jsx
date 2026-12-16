@@ -45,7 +45,9 @@ export default function DocumentList() {
   };
 
   const remove = async (doc) => {
-    if (!window.confirm(`Delete "${doc.title}"? This cannot be undone.`)) return;
+    const n = doc.share_count;
+    const people = n ? `\n\nIt is shared with ${n} ${n === 1 ? 'person' : 'people'}, who will lose access too.` : '';
+    if (!window.confirm(`Delete "${doc.title}"? This cannot be undone.${people}`)) return;
     try {
       await api.deleteDocument(doc.id);
       setData((d) => ({ ...d, owned: d.owned.filter((x) => x.id !== doc.id) }));
